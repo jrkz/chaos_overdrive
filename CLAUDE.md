@@ -8,6 +8,9 @@ up into terrain ("the Pile") that weapons build, eat or reshape.
 - Check for errors: `Godot --headless --path . --quit-after 120 --log-file <file>`.
 - Screenshot frames: `Godot --path . --write-movie <dir>\shot.png --fixed-fps 30 --quit-after 20`.
 - Remote: https://github.com/jrkz/chaos_overdrive
+- Export Windows build: `Godot --headless --path . --export-release "Windows Desktop" builds/windows/ChaosOverdrive.exe`
+  (templates live in `C:\Godot\templates`, set in export_presets.cfg; builds/ is gitignored).
+- Sounds are generated: edit recipes in `tools/generate_sfx.gd`, run it with `-s`, then `--import`.
 
 ## Status
 - Prototype steps 1–7 done: movement, horde (normal/elite/boss), blaster, scrap pile, slopes,
