@@ -9,6 +9,13 @@ up into terrain ("the Pile") that weapons build, eat or reshape.
 - Screenshot frames: `Godot --path . --write-movie <dir>\shot.png --fixed-fps 30 --quit-after 20`.
 - Remote: https://github.com/jrkz/chaos_overdrive
 
+## Status
+- Prototype steps 1–7 done: movement, horde (normal/elite/boss), blaster, scrap pile, slopes,
+  health, XP + 12 upgrades, Scrap Cannon + Shovel Slam (walls), flow-field routing,
+  RunDirector (difficulty ramp, elite waves, boss at 8:00), victory/defeat screens.
+- Debug keys: F3 overlay, F4 +100 enemies, F6 skip to boss.
+- Test scripts run with `Godot --path . -s <script.gd>` (SceneTree scripts that load main.tscn).
+
 ## Rules
 - Owner is a beginner with $0 budget: art is code-made primitives or CC0 (Kenney); explain changes plainly.
 - Prototype steps, in order: movement → enemies (data arrays + MultiMesh, not one node each)

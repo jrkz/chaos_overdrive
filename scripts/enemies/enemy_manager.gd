@@ -4,13 +4,18 @@ extends Node3D
 ## enemies are drawn by a single MultiMesh. One node per enemy would be far too slow
 ## in GDScript once we reach hundreds; this way 500+ stays cheap.
 ##
-## Other systems talk to enemies through: find_nearest(), find_hit(), damage(),
-## position_of(), and the `enemy_killed` signal.
+## Three kinds share the same arrays: normal Scraplings, big ELITES, and the BOSS.
+## A kind only changes numbers (size, health, speed, damage, drops), not code paths.
+##
+## Other systems talk to enemies through: find_nearest(), find_hit(), damage(), blast(),
+## spawn_special(), spawn_near(), position_of(), find_kind(), and the `enemy_killed` signal.
 ##
 ## Debug: press F4 to add 100 more enemies (for performance testing).
 
-## Fired once per death, with the x/z spot where the enemy died (the pile listens to this).
-signal enemy_killed(where: Vector2)
+## Fired once per death, with where it died and its kind (the pile and XP listen to this).
+signal enemy_killed(where: Vector2, kind: int)
+
+enum Kind { NORMAL, ELITE, BOSS }
 
 @export var player_path: NodePath
 @export var heap_path: NodePath
@@ -54,6 +59,20 @@ signal enemy_killed(where: Vector2)
 @export var player_radius: float = 0.8
 @export var arena_half_size: float = 29.5
 
+@export_group("Elite")
+@export var elite_scale: float = 1.7
+@export var elite_health: float = 25.0
+@export var elite_speed: float = 0.85  # fraction of base speed
+@export var elite_contact_damage: float = 15.0
+
+@export_group("Boss")
+@export var boss_scale: float = 3.6
+@export var boss_health: float = 1500.0
+@export var boss_speed: float = 0.65  # fraction of base speed
+@export var boss_contact_damage: float = 25.0
+## The boss steps over scrap walls that stop everyone else.
+@export var boss_max_climb: float = 3.0
+
 @export_group("Look")
 @export var hop_height: float = 0.25
 @export var hop_frequency: float = 9.0
@@ -72,6 +91,11 @@ var count: int = 0
 var kills: int = 0
 ## How long the last simulation tick took, in milliseconds (shown in the debug overlay).
 var last_tick_ms: float = 0.0
+## Set by the RunDirector as the run gets harder; applied to enemies as they spawn.
+var health_multiplier: float = 1.0
+var speed_multiplier: float = 1.0
+## When false, the normal horde stops growing (the director uses this during the boss).
+var horde_spawning: bool = true
 
 var _pos := PackedVector2Array()       # x/z position on the arena floor
 var _facing := PackedVector2Array()    # direction the enemy looks (normalized)
@@ -79,13 +103,18 @@ var _speed := PackedFloat32Array()
 var _phase := PackedFloat32Array()     # offsets the hop animation per enemy
 var _age := PackedFloat32Array()
 var _health := PackedFloat32Array()
+var _max_hp := PackedFloat32Array()
 var _flash := PackedFloat32Array()     # seconds of white hit-flash left
 var _ground := PackedFloat32Array()    # smoothed height of the pile under the enemy
+var _kind := PackedByteArray()
+var _scale := PackedFloat32Array()
+var _radius := PackedFloat32Array()
 var _tint := PackedColorArray()
 var _fresh := PackedByteArray()        # 1 = appeared this tick, has no previous frame yet
 
 var _cell_head := PackedInt32Array()   # first enemy in each cell, or -1
 var _cell_next := PackedInt32Array()   # next enemy in the same cell, or -1
+var _big := PackedInt32Array()         # elites + boss: too wide for the 3x3 cell checks, so checked directly
 
 var _buffer := PackedFloat32Array()
 var _prev_buffer := PackedFloat32Array()
@@ -114,8 +143,12 @@ func _ready() -> void:
 	_phase.resize(hard_cap)
 	_age.resize(hard_cap)
 	_health.resize(hard_cap)
+	_max_hp.resize(hard_cap)
 	_flash.resize(hard_cap)
 	_ground.resize(hard_cap)
+	_kind.resize(hard_cap)
+	_scale.resize(hard_cap)
+	_radius.resize(hard_cap)
 	_tint.resize(hard_cap)
 	_fresh.resize(hard_cap)
 	_cell_next.resize(hard_cap)
@@ -164,6 +197,22 @@ func position_of(index: int) -> Vector2:
 	return _pos[index]
 
 
+func health_of(index: int) -> float:
+	return _health[index]
+
+
+func max_health_of(index: int) -> float:
+	return _max_hp[index]
+
+
+## Index of the first living enemy of `kind`, or -1. (Cheap enough for a boss check each tick.)
+func find_kind(kind: int) -> int:
+	for b in _big:
+		if b < count and _kind[b] == kind and _health[b] > 0.0:
+			return b
+	return -1
+
+
 ## Index of the closest living enemy within max_range, or -1.
 func find_nearest(from: Vector2, max_range: float) -> int:
 	var best := -1
@@ -179,8 +228,14 @@ func find_nearest(from: Vector2, max_range: float) -> int:
 
 
 ## Index of a living enemy whose body overlaps a circle at `point`, or -1.
-## Uses the spatial hash, so it only looks at enemies in nearby cells.
+## Uses the spatial hash for normal enemies, plus a direct check of the few big ones.
 func find_hit(point: Vector2, radius: float) -> int:
+	for b in _big:
+		if b < count and _health[b] > 0.0:
+			var reach_big := radius + _radius[b]
+			if point.distance_squared_to(_pos[b]) < reach_big * reach_big:
+				return b
+
 	var reach := radius + body_radius
 	var reach_sq := reach * reach
 	var cx := _cell_coord(point.x)
@@ -195,21 +250,52 @@ func find_hit(point: Vector2, radius: float) -> int:
 	return -1
 
 
-## Hurts an enemy and shoves it by `push` meters. It is removed at the start of the next tick.
+## Hurts an enemy and shoves it by `push` meters (big ones barely budge).
+## It is removed at the start of the next tick.
 func damage(index: int, amount: float, push: Vector2) -> void:
 	if _health[index] <= 0.0:
 		return
 	_health[index] -= amount
 	_flash[index] = hit_flash_seconds
-	_pos[index] = _clamp_to_arena(_pos[index] + push)
+	_pos[index] = _clamp_to_arena(_pos[index] + push / (_scale[index] * _scale[index]))
 	if _health[index] <= 0.0:
 		kills += 1
-		enemy_killed.emit(_pos[index])
+		enemy_killed.emit(_pos[index], _kind[index])
+
+
+## Shockwave: damages every enemy within `radius` and throws it out to `throw_to` meters away.
+## The boss takes the damage but can't be thrown.
+func blast(center: Vector2, radius: float, amount: float, throw_to: float) -> void:
+	var radius_sq := radius * radius
+	for i in count:
+		var away := _pos[i] - center
+		if away.length_squared() > radius_sq or _health[i] <= 0.0:
+			continue
+		damage(i, amount, Vector2.ZERO)
+		if _kind[i] == Kind.BOSS:
+			continue
+		var out_dir := away.normalized() if away.length_squared() > 0.0001 else Vector2.from_angle(randf() * TAU)
+		_pos[i] = _clamp_to_arena(center + out_dir * throw_to)
+
+
+## Spawns an elite or the boss at the usual spawn distance from the player.
+func spawn_special(kind: int) -> void:
+	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
+	var p := player_xz + Vector2.from_angle(randf() * TAU) * spawn_radius
+	_spawn_at(p, kind)
+
+
+## Spawns `amount` normal enemies in a ring around `center` (used by the boss to summon).
+func spawn_near(center: Vector2, amount: int, ring_radius: float) -> void:
+	for n in amount:
+		_spawn_at(center + Vector2.from_angle(TAU * n / amount) * ring_radius, Kind.NORMAL)
 
 
 # --- Spawning and removal --------------------------------------------------
 
 func _spawn(delta: float) -> void:
+	if not horde_spawning:
+		return
 	var target := mini(start_count + int(growth_per_second * _time), max_alive) + _extra_target
 	target = mini(target, hard_cap)
 	# Budget refills at a steady rate; bursts (the start wave, F4) are added on top of it.
@@ -218,23 +304,45 @@ func _spawn(delta: float) -> void:
 
 	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
 	while count < target and _spawn_budget >= 1.0:
-		_spawn_one(player_xz)
+		var p := player_xz + Vector2.from_angle(randf() * TAU) * spawn_radius * randf_range(1.0, 1.15)
+		_spawn_at(p, Kind.NORMAL)
 		_spawn_budget -= 1.0
 
 
-func _spawn_one(player_xz: Vector2) -> void:
+func _spawn_at(where: Vector2, kind: int) -> void:
+	if count >= hard_cap:
+		return
 	var i := count
-	var p := player_xz + Vector2.from_angle(randf() * TAU) * spawn_radius * randf_range(1.0, 1.15)
-	_pos[i] = _clamp_to_arena(p)
+	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
+	_pos[i] = _clamp_to_arena(where)
 	_facing[i] = (player_xz - _pos[i]).normalized()
-	_speed[i] = base_speed * (1.0 + randf_range(-speed_variation, speed_variation))
 	_phase[i] = randf() * TAU
 	_age[i] = 0.0
-	_health[i] = max_health
 	_flash[i] = 0.0
 	_ground[i] = _heap.height_at(_pos[i]) if _heap else 0.0
-	_tint[i] = Color.from_hsv(0.31 + randf_range(-0.05, 0.05), 0.65, 0.75 + randf() * 0.2)
+	_kind[i] = kind
 	_fresh[i] = 1
+	var variation := 1.0 + randf_range(-speed_variation, speed_variation)
+
+	match kind:
+		Kind.ELITE:
+			_scale[i] = elite_scale
+			_max_hp[i] = elite_health * health_multiplier
+			_speed[i] = base_speed * elite_speed * speed_multiplier
+			_tint[i] = Color.from_hsv(0.82 + randf_range(-0.03, 0.03), 0.6, 0.85)   # purple
+		Kind.BOSS:
+			_scale[i] = boss_scale
+			_max_hp[i] = boss_health
+			_speed[i] = base_speed * boss_speed
+			_tint[i] = Color(0.85, 0.2, 0.15)   # angry red
+		_:
+			_scale[i] = 1.0
+			_max_hp[i] = max_health * health_multiplier
+			_speed[i] = base_speed * variation * speed_multiplier
+			_tint[i] = Color.from_hsv(0.31 + randf_range(-0.05, 0.05), 0.65, 0.75 + randf() * 0.2)
+
+	_radius[i] = body_radius * _scale[i]
+	_health[i] = _max_hp[i]
 	count += 1
 
 
@@ -253,8 +361,12 @@ func _remove_dead() -> void:
 			_phase[i] = _phase[last]
 			_age[i] = _age[last]
 			_health[i] = _health[last]
+			_max_hp[i] = _max_hp[last]
 			_flash[i] = _flash[last]
 			_ground[i] = _ground[last]
+			_kind[i] = _kind[last]
+			_scale[i] = _scale[last]
+			_radius[i] = _radius[last]
 			_tint[i] = _tint[last]
 			_fresh[i] = _fresh[last]
 			# Carry its last drawn frame too, so motion smoothing doesn't glitch.
@@ -272,25 +384,22 @@ func _simulate(delta: float) -> void:
 
 	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
 	var player_height := _player.global_position.y
-	var min_sep := body_radius * 2.0
-	var min_sep_sq := min_sep * min_sep
-	var keep_out := player_radius + body_radius
-	var touch_sq := (keep_out + 0.15) * (keep_out + 0.15)
 	var ground_blend := 1.0 - exp(-15.0 * delta)
-	var touching := false
+	var hit_player_for := 0.0
 
 	for i in count:
 		var p := _pos[i]
+		var r := _radius[i]
 		var to_player := player_xz - p
 		var dist := to_player.length()
 		var dir := to_player / dist if dist > 0.001 else Vector2.ZERO
 		# Follow the route around walls, unless it already agrees with walking straight.
-		if _flow:
+		if _flow and _kind[i] != Kind.BOSS:
 			var route := _flow.direction(p)
 			if route != Vector2.ZERO and route.dot(dir) < 0.7:
 				dir = route
 
-		# Push away from neighbors in the 3x3 cells around this enemy.
+		# Push away from neighbors in the 3x3 cells around this enemy...
 		var separation := Vector2.ZERO
 		var cx := _cell_coord(p.x)
 		var cz := _cell_coord(p.y)
@@ -299,18 +408,20 @@ func _simulate(delta: float) -> void:
 				var j := _cell_head[oz * GRID_DIM + ox]
 				while j != -1:
 					if j != i:
-						var away := p - _pos[j]
-						var d_sq := away.length_squared()
-						if d_sq < min_sep_sq and d_sq > 0.000001:
-							var d := sqrt(d_sq)
-							separation += away / d * (min_sep - d)
+						separation += _push_apart(p, r, j)
 					j = _cell_next[j]
+		# ...and from the few big ones, which can reach further than 3x3 cells.
+		for b in _big:
+			if b != i and b < count:
+				separation += _push_apart(p, r, b)
 
 		var slope := _heap.slope_factor(p, dir, uphill_penalty) if _heap else 1.0
 		var step := (dir * _speed[i] * slope + separation * separation_strength) * delta
-		p = _climb_limited_move(p, step)
+		var climb := boss_max_climb if _kind[i] == Kind.BOSS else max_climb
+		p = _climb_limited_move(p, step, climb)
 
 		# Never overlap the player; they crowd around instead.
+		var keep_out := player_radius + r
 		var from_player := p - player_xz
 		var from_player_sq := from_player.length_squared()
 		if from_player_sq < keep_out * keep_out and from_player_sq > 0.000001:
@@ -321,23 +432,46 @@ func _simulate(delta: float) -> void:
 		_pos[i] = p
 		if _heap:
 			_ground[i] = lerpf(_ground[i], _heap.height_at(p), ground_blend)
-		if from_player_sq < touch_sq and player_height - _ground[i] < reach_height:
-			touching = true
+
+		var touch := keep_out + 0.15
+		if from_player_sq < touch * touch and player_height - _ground[i] < reach_height * _scale[i]:
+			hit_player_for = maxf(hit_player_for, _contact_damage_of(i))
 		if dir != Vector2.ZERO:
 			_facing[i] = dir
 		_age[i] += delta
 		_flash[i] = maxf(_flash[i] - delta, 0.0)
 
-	if touching:
-		_player.take_damage(contact_damage)
+	if hit_player_for > 0.0:
+		_player.take_damage(hit_player_for)
 
 
-## Moves by `step`, but refuses to climb a step taller than max_climb.
+func _push_apart(p: Vector2, r: float, j: int) -> Vector2:
+	var away := p - _pos[j]
+	var min_sep := r + _radius[j]
+	var d_sq := away.length_squared()
+	if d_sq >= min_sep * min_sep or d_sq < 0.000001:
+		return Vector2.ZERO
+	var d := sqrt(d_sq)
+	# Small enemies get shoved by big ones; big ones barely notice small ones.
+	var weight := _radius[j] / r
+	return away / d * (min_sep - d) * clampf(weight, 0.1, 3.0)
+
+
+func _contact_damage_of(i: int) -> float:
+	match _kind[i]:
+		Kind.ELITE:
+			return elite_contact_damage
+		Kind.BOSS:
+			return boss_contact_damage
+	return contact_damage
+
+
+## Moves by `step`, but refuses to climb a step taller than `climb`.
 ## If the full move is blocked, slides along the wall on just one axis.
-func _climb_limited_move(from: Vector2, step: Vector2) -> Vector2:
+func _climb_limited_move(from: Vector2, step: Vector2, climb: float) -> Vector2:
 	if _heap == null:
 		return from + step
-	var limit := _heap.height_at(from) + max_climb
+	var limit := _heap.height_at(from) + climb
 	var to := from + step
 	if _heap.height_at(to) <= limit:
 		return to
@@ -350,21 +484,13 @@ func _climb_limited_move(from: Vector2, step: Vector2) -> Vector2:
 	return from
 
 
-## Shockwave: damages every enemy within `radius` and throws it out to `throw_to` meters away.
-func blast(center: Vector2, radius: float, amount: float, throw_to: float) -> void:
-	var radius_sq := radius * radius
-	for i in count:
-		var away := _pos[i] - center
-		if away.length_squared() > radius_sq or _health[i] <= 0.0:
-			continue
-		var out_dir := away.normalized() if away.length_squared() > 0.0001 else Vector2.from_angle(randf() * TAU)
-		damage(i, amount, Vector2.ZERO)
-		_pos[i] = _clamp_to_arena(center + out_dir * throw_to)
-
-
 func _rebuild_grid() -> void:
 	_cell_head.fill(-1)
+	_big.clear()
 	for i in count:
+		if _kind[i] != Kind.NORMAL:
+			_big.append(i)
+			continue  # big ones are checked directly, not through cells
 		var p := _pos[i]
 		var cell := _cell_coord(p.y) * GRID_DIM + _cell_coord(p.x)
 		_cell_next[i] = _cell_head[cell]
@@ -392,11 +518,12 @@ func _write_buffer() -> void:
 		var s := -face.x
 		var c := -face.y
 
-		var hop := absf(sin(_time * hop_frequency * (_speed[i] / base_speed) + _phase[i]))
+		var size := _scale[i]
+		var hop := absf(sin(_time * hop_frequency * (_speed[i] / base_speed) / sqrt(size) + _phase[i]))
 		var pop := minf(_age[i] / spawn_pop_seconds, 1.0)
 		pop = pop * pop * (3.0 - 2.0 * pop)
-		var sx := (1.05 - hop * 0.1) * pop
-		var sy := (0.9 + hop * 0.2) * pop
+		var sx := (1.05 - hop * 0.1) * pop * size
+		var sy := (0.9 + hop * 0.2) * pop * size
 
 		var p := _pos[i]
 		var ground := _ground[i]
@@ -409,7 +536,7 @@ func _write_buffer() -> void:
 		_buffer[o + 4] = 0.0
 		_buffer[o + 5] = sy
 		_buffer[o + 6] = 0.0
-		_buffer[o + 7] = ground + hop * hop_height
+		_buffer[o + 7] = ground + hop * hop_height * size
 		_buffer[o + 8] = -s * sx
 		_buffer[o + 9] = 0.0
 		_buffer[o + 10] = c * sx

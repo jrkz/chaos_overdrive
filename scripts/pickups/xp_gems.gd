@@ -84,14 +84,17 @@ func _ready() -> void:
 	add_child(drawer)
 
 
-func _on_enemy_killed(where: Vector2) -> void:
+func _on_enemy_killed(where: Vector2, kind: int) -> void:
+	var value := 6 if kind == EnemyManager.Kind.ELITE else 1
+	if kind == EnemyManager.Kind.BOSS:
+		return  # killing the boss wins the run
 	if count >= max_gems:
-		_value[randi() % count] += 1  # full: make an existing gem worth more instead
+		_value[randi() % count] += value  # full: make an existing gem worth more instead
 		return
 	var i := count
 	_pos[i] = where
 	_vel[i] = Vector2.from_angle(randf() * TAU) * 1.5  # small pop outward
-	_value[i] = 1
+	_value[i] = value
 	_magnetized[i] = 0
 	_fresh[i] = 1
 	count += 1

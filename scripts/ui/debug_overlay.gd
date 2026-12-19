@@ -29,7 +29,7 @@ func _process(delta: float) -> void:
 		lines += "\nKills %d" % _enemies.kills
 	if _heap:
 		lines += "   Pile %.1f m" % _heap.highest
-	lines += "\nF4: +100 enemies"
+	lines += "\nF4: +100 enemies   F6: skip to boss"
 	text = lines
 
 

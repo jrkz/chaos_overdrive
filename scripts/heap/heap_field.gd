@@ -187,6 +187,13 @@ func build_ring_wall(center: Vector2, wall_radius: float, wall_width: float, gat
 	return per_cell
 
 
+## Smashes everything within `radius` down to at most `keep_height` (the boss stomp uses this).
+func flatten(center: Vector2, radius: float, keep_height: float) -> void:
+	for index in _cells_in_disc(center, 0.0, radius):
+		if _height[index] > keep_height:
+			_set_height(index, keep_height)
+
+
 func dim() -> int:
 	return _dim
 
@@ -228,8 +235,17 @@ func _cells_in_disc(center: Vector2, inner_radius: float, outer_radius: float) -
 	return result
 
 
-func _on_enemy_killed(where: Vector2) -> void:
-	deposit(where, scrap_per_kill)
+func _on_enemy_killed(where: Vector2, kind: int) -> void:
+	match kind:
+		EnemyManager.Kind.ELITE:
+			for n in 4:
+				deposit(where + Vector2.from_angle(randf() * TAU) * 0.6, scrap_per_kill)
+		EnemyManager.Kind.BOSS:
+			# The boss leaves a whole hill behind.
+			for n in 40:
+				deposit(where + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 2.5), scrap_per_kill * 2.0)
+		_:
+			deposit(where, scrap_per_kill)
 
 
 func _redraw() -> void:
