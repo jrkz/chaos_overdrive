@@ -265,8 +265,11 @@ func damage(index: int, amount: float, push: Vector2) -> void:
 		var size := _scale[index]
 		enemy_killed.emit(_pos[index], _kind[index])
 		enemy_died_fx.emit(Vector3(_pos[index].x, _ground[index] + 0.4 * size, _pos[index].y), _tint[index], size)
-		# Bigger enemies pop with a deeper, louder sound.
-		Sfx.play(&"pop", 1.0 / sqrt(size), 4.0 * (size - 1.0) - 3.0)
+		# Every enemy goes out with a fart; the bigger, the longer.
+		match _kind[index]:
+			Kind.BOSS: Sfx.play(&"fart_epic", 1.0, 6.0, 0.0)
+			Kind.ELITE: Sfx.play(&"fart_long", 1.0, 0.0, 0.15)
+			_: Sfx.play(&"fart", 1.0, -4.0, 0.2)
 
 
 ## Shockwave: damages every enemy within `radius` and throws it out to `throw_to` meters away.

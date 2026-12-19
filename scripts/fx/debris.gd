@@ -13,6 +13,9 @@ extends Node3D
 @export var min_life: float = 0.45
 @export var max_life: float = 0.8
 @export var piece_size: float = 0.2
+## Green fart cloud: a few puffy blocks that drift up instead of falling.
+@export var puffs_per_death: int = 3
+@export var puff_color: Color = Color(0.82, 0.78, 0.32)  # sickly mustard, so it doesn't look like an enemy
 
 const FLOATS_PER_INSTANCE := 16
 
@@ -23,6 +26,7 @@ var _vel := PackedVector3Array()
 var _life := PackedFloat32Array()
 var _max_life := PackedFloat32Array()
 var _size := PackedFloat32Array()
+var _grav := PackedFloat32Array()  # per piece: debris falls, fart puffs float up
 var _yaw := PackedVector2Array()   # (sin, cos) of a fixed random spin, so pieces don't all line up
 var _color := PackedColorArray()
 var _fresh := PackedByteArray()
@@ -47,6 +51,7 @@ func _ready() -> void:
 	_life.resize(max_pieces)
 	_max_life.resize(max_pieces)
 	_size.resize(max_pieces)
+	_grav.resize(max_pieces)
 	_yaw.resize(max_pieces)
 	_color.resize(max_pieces)
 	_fresh.resize(max_pieces)
@@ -77,23 +82,36 @@ func _ready() -> void:
 
 
 func _on_enemy_died(where: Vector3, color: Color, size: float) -> void:
-	var pieces := int(pieces_per_death * size * size)
 	var power := sqrt(size)
-	for n in pieces:
-		if count >= max_pieces:
-			return
-		var i := count
+	for n in int(pieces_per_death * size * size):
 		var out := Vector2.from_angle(randf() * TAU) * randf_range(2.0, 6.0) * power
-		_pos[i] = where + Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)) * size
-		_vel[i] = Vector3(out.x, randf_range(4.0, 8.0) * power, out.y)
-		_max_life[i] = randf_range(min_life, max_life) * power
-		_life[i] = _max_life[i]
-		_size[i] = piece_size * randf_range(0.7, 1.3) * power
-		var spin := randf() * TAU
-		_yaw[i] = Vector2(sin(spin), cos(spin))
-		_color[i] = color * randf_range(0.7, 1.05)
-		_fresh[i] = 1
-		count += 1
+		_add_piece(where + Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)) * size,
+			Vector3(out.x, randf_range(4.0, 8.0) * power, out.y), gravity,
+			randf_range(min_life, max_life) * power, piece_size * randf_range(0.7, 1.3) * power,
+			color * randf_range(0.7, 1.05))
+	for n in int(puffs_per_death * size * size):
+		var drift := Vector2.from_angle(randf() * TAU) * randf_range(0.3, 1.2) * power
+		_add_piece(where + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.2), randf_range(-0.3, 0.3)) * size,
+			Vector3(drift.x, randf_range(0.6, 1.6), drift.y), -0.6,
+			randf_range(0.9, 1.4) * power, piece_size * randf_range(1.6, 2.4) * power,
+			puff_color * randf_range(0.85, 1.1))
+
+
+func _add_piece(pos: Vector3, vel: Vector3, grav: float, life: float, piece: float, color: Color) -> void:
+	if count >= max_pieces:
+		return
+	var i := count
+	_pos[i] = pos
+	_vel[i] = vel
+	_grav[i] = grav
+	_max_life[i] = life
+	_life[i] = life
+	_size[i] = piece
+	var spin := randf() * TAU
+	_yaw[i] = Vector2(sin(spin), cos(spin))
+	_color[i] = color
+	_fresh[i] = 1
+	count += 1
 
 
 func _physics_process(delta: float) -> void:
@@ -104,7 +122,7 @@ func _physics_process(delta: float) -> void:
 			_remove(i)
 			continue
 		var v := _vel[i]
-		v.y -= gravity * delta
+		v.y -= _grav[i] * delta
 		var p := _pos[i] + v * delta
 		var ground := _heap.height_at(Vector2(p.x, p.z)) if _heap else 0.0
 		if p.y < ground:
@@ -124,6 +142,7 @@ func _remove(i: int) -> void:
 		_life[i] = _life[last]
 		_max_life[i] = _max_life[last]
 		_size[i] = _size[last]
+		_grav[i] = _grav[last]
 		_yaw[i] = _yaw[last]
 		_color[i] = _color[last]
 		_fresh[i] = _fresh[last]

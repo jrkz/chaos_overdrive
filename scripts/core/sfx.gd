@@ -9,11 +9,12 @@ extends Node
 const SOUNDS: Array[StringName] = [
 	&"shoot", &"hit", &"pop", &"gem", &"level_up", &"click", &"hurt", &"slam", &"cannon",
 	&"stomp_warn", &"stomp", &"alert", &"boss_roar", &"victory", &"defeat",
+	&"burp", &"fart", &"fart_long", &"fart_epic",
 ]
 ## How many copies of one sound can overlap.
 const VOICES_PER_SOUND := 5
 ## Minimum milliseconds between two plays of the same sound (rapid-fire sounds only).
-const MIN_GAP_MS := {&"shoot": 45, &"hit": 30, &"pop": 35, &"gem": 25}
+const MIN_GAP_MS := {&"shoot": 45, &"hit": 30, &"pop": 35, &"gem": 25, &"fart": 70}
 ## Overall loudness in decibels (0 = full, -6 = about half).
 const MASTER_DB := -6.0
 

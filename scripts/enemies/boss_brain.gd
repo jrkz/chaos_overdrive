@@ -83,6 +83,7 @@ func _physics_process(delta: float) -> void:
 	if _summon_timer <= 0.0:
 		_summon_timer = summon_interval
 		_enemies.spawn_near(boss_xz, summon_count, 3.5)
+		Sfx.play(&"burp", 0.8, 2.0)  # he burps his minions out
 
 
 func _begin_stomp(center: Vector2) -> void:

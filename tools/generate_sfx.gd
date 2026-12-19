@@ -85,10 +85,29 @@ func _recipes() -> Dictionary:
 			{wave = "square", from = 660, to = 660, len = 0.13, vol = 0.3, duty = 0.25, curve = 1},
 			{wave = "square", from = 880, to = 880, len = 0.2, vol = 0.3, duty = 0.25, curve = 1.2, delay = 0.14},
 		],
+		# The Scrap King doesn't roar, he burps.
 		"boss_roar": [
-			{wave = "saw", from = 85, to = 45, len = 1.4, vol = 0.6, curve = 1.2, attack = 0.08, vibrato = [7.0, 0.15]},
-			{wave = "square", from = 128, to = 66, len = 1.3, vol = 0.2, curve = 1.2, attack = 0.1, duty = 0.3, vibrato = [5.0, 0.1]},
-			{wave = "noise", from = 800, to = 200, len = 1.2, vol = 0.3, curve = 1.5, lowpass = 0.2},
+			{wave = "saw", from = 110, to = 62, len = 1.4, vol = 0.7, curve = 1.0, attack = 0.05, lowpass = 0.35, vibrato = [18.0, 0.25]},
+			{wave = "square", from = 220, to = 125, len = 1.2, vol = 0.22, duty = 0.3, curve = 1.0, attack = 0.05, lowpass = 0.3, vibrato = [18.0, 0.25]},
+			{wave = "noise", from = 700, to = 250, len = 1.0, vol = 0.25, curve = 1.2, lowpass = 0.2},
+		],
+		"burp": [
+			{wave = "saw", from = 140, to = 90, len = 0.45, vol = 0.6, curve = 1.2, attack = 0.03, lowpass = 0.35, vibrato = [20.0, 0.2]},
+			{wave = "noise", from = 600, to = 300, len = 0.35, vol = 0.2, curve = 1.5, lowpass = 0.2},
+		],
+		# Farts: a low buzzy tone with fast wobble ("flutter"), muffled, plus a bit of air noise.
+		"fart": [
+			{wave = "square", from = 150, to = 85, len = 0.28, vol = 0.55, duty = 0.35, curve = 1.2, attack = 0.01, lowpass = 0.25, vibrato = [32.0, 0.3]},
+			{wave = "noise", from = 600, to = 250, len = 0.25, vol = 0.35, curve = 1.5, lowpass = 0.2},
+		],
+		"fart_long": [
+			{wave = "square", from = 130, to = 70, len = 0.75, vol = 0.6, duty = 0.3, curve = 1.0, attack = 0.02, lowpass = 0.22, vibrato = [26.0, 0.35]},
+			{wave = "noise", from = 500, to = 200, len = 0.7, vol = 0.35, curve = 1.2, lowpass = 0.18},
+		],
+		"fart_epic": [
+			{wave = "square", from = 170, to = 45, len = 2.6, vol = 0.6, duty = 0.3, curve = 0.8, attack = 0.03, lowpass = 0.2, vibrato = [22.0, 0.4]},
+			{wave = "saw", from = 85, to = 30, len = 2.4, vol = 0.3, curve = 0.9, lowpass = 0.3, vibrato = [11.0, 0.3]},
+			{wave = "noise", from = 400, to = 150, len = 2.5, vol = 0.3, curve = 1.0, lowpass = 0.15},
 		],
 		"victory": _arpeggio(["C5", "E5", "G5", "C6", "E6", "G6"], 0.11, 0.7, 0.3, "square", 0.25),
 		"defeat": _arpeggio(["G4", "E4", "C4", "G3"], 0.18, 0.7, 0.3, "triangle"),
