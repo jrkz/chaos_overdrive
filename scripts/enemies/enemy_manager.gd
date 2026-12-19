@@ -96,6 +96,8 @@ var last_tick_ms: float = 0.0
 ## Set by the RunDirector as the run gets harder; applied to enemies as they spawn.
 var health_multiplier: float = 1.0
 var speed_multiplier: float = 1.0
+## How hard enemies hit (the RunDirector raises it over time).
+var damage_multiplier: float = 1.0
 ## When false, the normal horde stops growing (the director uses this during the boss).
 var horde_spawning: bool = true
 
@@ -341,7 +343,7 @@ func _spawn_at(where: Vector2, kind: int) -> void:
 			_tint[i] = Color.from_hsv(0.82 + randf_range(-0.03, 0.03), 0.6, 0.85)   # purple
 		Kind.BOSS:
 			_scale[i] = boss_scale
-			_max_hp[i] = boss_health
+			_max_hp[i] = boss_health * health_multiplier  # the stronger you got, the tougher he is
 			_speed[i] = base_speed * boss_speed
 			_tint[i] = Color(0.85, 0.2, 0.15)   # angry red
 		_:
@@ -469,10 +471,10 @@ func _push_apart(p: Vector2, r: float, j: int) -> Vector2:
 func _contact_damage_of(i: int) -> float:
 	match _kind[i]:
 		Kind.ELITE:
-			return elite_contact_damage
+			return elite_contact_damage * damage_multiplier
 		Kind.BOSS:
-			return boss_contact_damage
-	return contact_damage
+			return boss_contact_damage * damage_multiplier
+	return contact_damage * damage_multiplier
 
 
 ## Moves by `step`, but refuses to climb a step taller than `climb`.

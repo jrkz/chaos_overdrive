@@ -42,6 +42,11 @@ func _ready() -> void:
 		set_physics_process(false)
 
 
+## Upgrades multiply these on top of the per-level numbers.
+var damage_multiplier: float = 1.0
+var interval_multiplier: float = 1.0
+
+
 func level_up() -> void:
 	level = mini(level + 1, fire_interval_by_level.size())
 
@@ -64,9 +69,9 @@ func _physics_process(delta: float) -> void:
 		_cooldown = 0.3  # not enough scrap around; look again shortly
 		return
 
-	_cooldown = fire_interval_by_level[level - 1]
+	_cooldown = fire_interval_by_level[level - 1] * interval_multiplier
 	var aim := (_enemies.position_of(target) - from).normalized()
 	var origin := _shooter.global_position + Vector3(0.0, 0.8, 0.0)
-	var damage := damage_by_level[level - 1] * (scooped / scrap_per_shot)
+	var damage := damage_by_level[level - 1] * damage_multiplier * (scooped / scrap_per_shot)
 	_projectiles.fire(origin, aim, chunk_speed, damage, chunk_pierce, chunk_size, CHUNK_COLOR, chunk_life)
 	Sfx.play(&"cannon")

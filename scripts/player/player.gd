@@ -44,6 +44,10 @@ signal died
 var velocity: Vector3 = Vector3.ZERO
 var health: float = 0.0
 var is_dead: bool = false
+## Set by upgrades: 0.9 = take 10% less damage.
+var damage_taken_multiplier: float = 1.0
+## Set by upgrades: health restored every second.
+var regen_per_second: float = 0.0
 
 var _bob_time: float = 0.0
 var _invulnerable_left: float = 0.0
@@ -68,13 +72,15 @@ func _physics_process(delta: float) -> void:
 	_face_movement(delta)
 	_animate(delta)
 	_update_hurt_flash(delta)
+	if regen_per_second > 0.0 and health < max_health:
+		heal(regen_per_second * delta)
 
 
 ## Called by enemies on contact. Ignored while briefly invulnerable after a hit.
 func take_damage(amount: float) -> void:
 	if is_dead or _invulnerable_left > 0.0:
 		return
-	health = maxf(health - amount, 0.0)
+	health = maxf(health - amount * damage_taken_multiplier, 0.0)
 	_invulnerable_left = invulnerable_seconds
 	health_changed.emit(health, max_health)
 	Sfx.play(&"hurt")
@@ -83,6 +89,13 @@ func take_damage(amount: float) -> void:
 	if health <= 0.0:
 		is_dead = true
 		died.emit()
+
+
+func heal(amount: float) -> void:
+	if is_dead:
+		return
+	health = minf(health + amount, max_health)
+	health_changed.emit(health, max_health)
 
 
 ## Raises max health and heals by the same amount (used by upgrades).

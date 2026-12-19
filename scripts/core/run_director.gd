@@ -18,15 +18,28 @@ signal run_won
 @export var first_elite_time: float = 60.0
 @export var elite_interval: float = 45.0
 
+## Optional: lets enemies also scale with YOUR level (you get strong, they keep up).
+@export var progression_path: NodePath
+
 @export_group("Difficulty ramp (per minute)")
-## Enemy health grows by this fraction every minute (0.35 = +35%/min).
+## Enemy health grows by this fraction every minute (0.35 = +35%/min)...
 @export var health_growth: float = 0.35
+## ...and on top of that compounds by this much per minute (0.12 = x1.12 each minute).
+@export var health_compound: float = 0.12
+## ...and +this much per player level above 1 (0.025 = level 41 gives x2).
+@export var health_per_player_level: float = 0.025
+## Enemy contact damage grows by this fraction every minute.
+@export var damage_growth: float = 0.12
 @export var speed_growth: float = 0.04
 @export var max_speed_multiplier: float = 1.4
 ## How many enemies can be alive at once: starts here and grows each minute.
 @export var horde_size_start: int = 250
-@export var horde_size_growth: int = 45
-@export var horde_size_max: int = 600
+@export var horde_size_growth: int = 70
+@export var horde_size_max: int = 900
+## How fast new enemies can arrive (per second): starts here and grows each minute,
+## so a strong player can't empty the arena faster than it refills.
+@export var spawn_rate_start: float = 40.0
+@export var spawn_rate_growth: float = 15.0
 
 ## Seconds since the run started.
 var elapsed: float = 0.0
@@ -34,6 +47,7 @@ var boss_spawned: bool = false
 var won: bool = false
 
 var _enemies: EnemyManager
+var _progression: Progression
 var _next_elite_time: float = 0.0
 var _boss_warning_given: bool = false
 
@@ -45,6 +59,7 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	_enemies.enemy_killed.connect(_on_enemy_killed)
+	_progression = get_node_or_null(progression_path) as Progression
 	_next_elite_time = first_elite_time
 
 
@@ -54,9 +69,14 @@ func _physics_process(delta: float) -> void:
 	elapsed += delta
 	var minutes := elapsed / 60.0
 
-	_enemies.health_multiplier = 1.0 + minutes * health_growth
+	var player_level := _progression.level if _progression else 1
+	_enemies.health_multiplier = (1.0 + minutes * health_growth) \
+		* pow(1.0 + health_compound, minutes) \
+		* (1.0 + (player_level - 1) * health_per_player_level)
+	_enemies.damage_multiplier = 1.0 + minutes * damage_growth
 	_enemies.speed_multiplier = minf(1.0 + minutes * speed_growth, max_speed_multiplier)
 	_enemies.max_alive = mini(horde_size_start + int(minutes * horde_size_growth), horde_size_max)
+	_enemies.max_spawns_per_second = spawn_rate_start + minutes * spawn_rate_growth
 
 	if not boss_spawned and elapsed >= _next_elite_time:
 		var wave_size := 1 + int(minutes / 2.0)

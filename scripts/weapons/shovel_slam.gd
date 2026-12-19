@@ -41,6 +41,12 @@ func _ready() -> void:
 	_build_ring_effect()
 
 
+## Upgrades change these on top of the per-level numbers.
+var damage_multiplier: float = 1.0
+var interval_multiplier: float = 1.0
+var radius_bonus: float = 0.0
+
+
 func level_up() -> void:
 	level = mini(level + 1, interval_by_level.size())
 
@@ -51,16 +57,16 @@ func _physics_process(delta: float) -> void:
 	_cooldown -= delta
 	if _cooldown > 0.0:
 		return
-	_cooldown = interval_by_level[level - 1]
+	_cooldown = interval_by_level[level - 1] * interval_multiplier
 	_slam()
 
 
 func _slam() -> void:
 	var center := Vector2(_shooter.global_position.x, _shooter.global_position.z)
-	var blast_radius: float = blast_radius_by_level[level - 1]
+	var blast_radius: float = blast_radius_by_level[level - 1] + radius_bonus
 	var wall_radius := blast_radius + wall_gap
 
-	_enemies.blast(center, blast_radius, damage_by_level[level - 1], wall_radius + 1.0)
+	_enemies.blast(center, blast_radius, damage_by_level[level - 1] * damage_multiplier, wall_radius + 1.0)
 	_heap.build_ring_wall(center, wall_radius, wall_width, wall_radius + sweep_reach, sweep_fraction)
 
 	var camera := get_viewport().get_camera_3d()

@@ -25,8 +25,14 @@ var xp: int = 0
 ## Level-ups not yet spent on an upgrade.
 var pending_picks: int = 0
 
+## Set by upgrades: more XP per crystal, and healing per crystal picked up.
+var xp_multiplier: float = 1.0
+var heal_per_gem: float = 0.0
+
 var _upgrades: Array[Dictionary] = []
 var _ranks: Dictionary = {}  # upgrade id -> how many times taken
+var _xp_leftover: float = 0.0  # fractions of XP from the multiplier, saved for later
+var _player: Player
 
 
 func _ready() -> void:
@@ -38,7 +44,8 @@ func _ready() -> void:
 	if player == null or blaster == null or gems == null or cannon == null or slam == null:
 		push_error("Progression: player, blaster, gems, cannon and slam paths must be set.")
 		return
-	_upgrades = Upgrades.build(player, blaster, gems, cannon, slam)
+	_player = player
+	_upgrades = Upgrades.build(player, blaster, gems, cannon, slam, self)
 
 
 func xp_needed() -> int:
@@ -46,7 +53,11 @@ func xp_needed() -> int:
 
 
 func add_xp(amount: int) -> void:
-	xp += amount
+	if heal_per_gem > 0.0 and _player:
+		_player.heal(heal_per_gem)
+	var total := amount * xp_multiplier + _xp_leftover
+	_xp_leftover = total - floorf(total)
+	xp += int(total)
 	var gained := 0
 	while xp >= xp_needed():
 		xp -= xp_needed()
@@ -59,13 +70,26 @@ func add_xp(amount: int) -> void:
 
 
 ## Up to `amount` different upgrades you can still take, in random order.
+## Upgrades with `requires` only show up once you own that weapon.
+## "Endless" upgrades (no max) only fill empty slots, so you never run out of picks.
 func roll_choices(amount: int = 3) -> Array[Dictionary]:
 	var available: Array[Dictionary] = []
+	var endless: Array[Dictionary] = []
 	for upgrade in _upgrades:
-		if rank_of(upgrade.id) < upgrade.max_rank:
+		if upgrade.has("requires") and rank_of(upgrade.requires) == 0:
+			continue
+		if upgrade.get("endless", false):
+			endless.append(upgrade)
+		elif rank_of(upgrade.id) < upgrade.max_rank:
 			available.append(upgrade)
 	available.shuffle()
-	return available.slice(0, amount)
+	endless.shuffle()
+	var picks := available.slice(0, amount)
+	for upgrade in endless:
+		if picks.size() >= amount:
+			break
+		picks.append(upgrade)
+	return picks
 
 
 func choose(upgrade: Dictionary) -> void:

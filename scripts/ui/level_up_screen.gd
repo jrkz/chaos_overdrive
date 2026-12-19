@@ -118,7 +118,8 @@ func _make_card(index: int, upgrade: Dictionary) -> Button:
 	card.custom_minimum_size = Vector2(300, 220)
 	card.focus_mode = Control.FOCUS_NONE
 	var rank := _progression.rank_of(upgrade.id)
-	card.text = "%d\n\n%s\n\n%s\n\nLevel %d / %d" % [index + 1, upgrade.title, upgrade.text, rank + 1, upgrade.max_rank]
+	var level_text := "Level %d" % (rank + 1) if upgrade.get("endless", false) else "Level %d / %d" % [rank + 1, upgrade.max_rank]
+	card.text = "%d\n\n%s\n\n%s\n\n%s" % [index + 1, upgrade.title, upgrade.text, level_text]
 	card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_theme_font_size_override("font_size", 22)
 	card.add_theme_color_override("font_color", Color.WHITE)
