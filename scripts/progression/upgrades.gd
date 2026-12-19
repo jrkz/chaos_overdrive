@@ -9,8 +9,20 @@ extends RefCounted
 ##   apply     the code that changes the game when picked
 
 
-static func build(player: Player, blaster: AutoBlaster, gems: XpGems) -> Array[Dictionary]:
+static func build(player: Player, blaster: AutoBlaster, gems: XpGems,
+		cannon: ScrapCannon, slam: ShovelSlam) -> Array[Dictionary]:
 	return [
+		# --- New weapons (level 1 unlocks, later levels improve) ----------------
+		{
+			id = &"scrap_cannon", title = "Scrap Cannon", max_rank = 3,
+			text = "WEAPON: scoops scrap from the pile near you and fires it as huge piercing chunks.",
+			apply = cannon.level_up,
+		},
+		{
+			id = &"shovel_slam", title = "Shovel Slam", max_rank = 3,
+			text = "WEAPON: shockwave throws enemies back and sweeps scrap into a wall around you.",
+			apply = slam.level_up,
+		},
 		# --- Blaster -----------------------------------------------------------
 		{
 			id = &"rapid_rivets", title = "Rapid Rivets", max_rank = 5,

@@ -27,6 +27,8 @@ const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0,
 
 ## Tallest point of the pile so far (for the debug overlay).
 var highest: float = 0.0
+## Goes up by one every time the pile changes shape (the flow field watches it).
+var revision: int = 0
 
 var _dim: int = 0
 var _height := PackedFloat32Array()
@@ -134,12 +136,96 @@ func deposit(point: Vector2, amount: float) -> void:
 			break
 
 	var index := cell.y * _dim + cell.x
-	_height[index] = minf(_height[index] + amount, max_height)
+	_set_height(index, _height[index] + amount)
+
+
+## Scoops up to `amount` meters of scrap from the tallest cells within `radius`.
+## Returns how much was actually taken (less if the area is nearly bare).
+func take_from_area(center: Vector2, radius: float, amount: float) -> float:
+	var cells := _cells_in_disc(center, 0.0, radius)
+	var taken := 0.0
+	# Shave the tallest cells first, a slice at a time.
+	while taken < amount:
+		var best := -1
+		var best_h := 0.05
+		for index in cells:
+			if _height[index] > best_h:
+				best_h = _height[index]
+				best = index
+		if best == -1:
+			break
+		var slice := minf(minf(0.2, best_h), amount - taken)
+		_set_height(best, best_h - slice)
+		taken += slice
+	return taken
+
+
+## Sweeps scrap from inside `gather_radius` into a steep ring wall at `wall_radius`.
+## A fraction of each cell's scrap is moved; the ring is NOT smoothed, so it can be a real wall.
+## Returns the wall height added.
+func build_ring_wall(center: Vector2, wall_radius: float, wall_width: float, gather_radius: float, fraction: float) -> float:
+	var inner := wall_radius - wall_width * 0.5
+	var outer := wall_radius + wall_width * 0.5
+	var collected := 0.0
+	for index in _cells_in_disc(center, 0.0, gather_radius):
+		var cell_center := _cell_center(index)
+		var d := cell_center.distance_to(center)
+		if d >= inner and d <= outer:
+			continue  # don't scrape the wall itself
+		var h := _height[index]
+		if h > 0.0:
+			collected += h * fraction
+			_set_height(index, h * (1.0 - fraction))
+
+	var ring := _cells_in_disc(center, inner, outer)
+	if ring.is_empty() or collected <= 0.0:
+		return 0.0
+	# Scrap is measured per cell, so spreading it over the ring cells keeps the total the same.
+	var per_cell := collected / ring.size()
+	for index in ring:
+		_set_height(index, _height[index] + per_cell)
+	return per_cell
+
+
+func dim() -> int:
+	return _dim
+
+
+## Raw height grid (row-major, dim() x dim()). Read-only use, please.
+func heights() -> PackedFloat32Array:
+	return _height
+
+
+func _set_height(index: int, value: float) -> void:
+	_height[index] = clampf(value, 0.0, max_height)
 	highest = maxf(highest, _height[index])
-	if _is_active[index] == 0:
+	if _is_active[index] == 0 and value > 0.0:
 		_is_active[index] = 1
 		_active.append(index)
 	_dirty = true
+	revision += 1
+
+
+func _cell_center(index: int) -> Vector2:
+	return Vector2(-half_extent + (index % _dim + 0.5) * cell_size, -half_extent + (index / _dim + 0.5) * cell_size)
+
+
+## Indices of cells whose centers are between inner_radius and outer_radius of `center`.
+func _cells_in_disc(center: Vector2, inner_radius: float, outer_radius: float) -> PackedInt32Array:
+	var result := PackedInt32Array()
+	var min_x := clampi(int(floor((center.x - outer_radius + half_extent) / cell_size)), 0, _dim - 1)
+	var max_x := clampi(int(floor((center.x + outer_radius + half_extent) / cell_size)), 0, _dim - 1)
+	var min_z := clampi(int(floor((center.y - outer_radius + half_extent) / cell_size)), 0, _dim - 1)
+	var max_z := clampi(int(floor((center.y + outer_radius + half_extent) / cell_size)), 0, _dim - 1)
+	var inner_sq := inner_radius * inner_radius
+	var outer_sq := outer_radius * outer_radius
+	for cz in range(min_z, max_z + 1):
+		for cx in range(min_x, max_x + 1):
+			var index := cz * _dim + cx
+			var d_sq := _cell_center(index).distance_squared_to(center)
+			if d_sq >= inner_sq and d_sq <= outer_sq:
+				result.append(index)
+	return result
 
 
 func _on_enemy_killed(where: Vector2) -> void:
@@ -147,10 +233,11 @@ func _on_enemy_killed(where: Vector2) -> void:
 
 
 func _redraw() -> void:
-	var n := _active.size()
-	for k in n:
-		var index := _active[k]
+	var k := 0
+	for index in _active:
 		var h := _height[index]
+		if h < 0.02:
+			continue  # scraped bare by a weapon; nothing to draw
 		var cx := index % _dim
 		var cz := index / _dim
 		var x := -half_extent + (cx + 0.5) * cell_size
@@ -173,8 +260,9 @@ func _redraw() -> void:
 		_buffer[o + 13] = color.g
 		_buffer[o + 14] = color.b
 		_buffer[o + 15] = 1.0
+		k += 1
 	_multimesh.buffer = _buffer
-	_multimesh.visible_instance_count = n
+	_multimesh.visible_instance_count = k
 
 
 ## Muted, dusty colors on purpose: the pile must never be brighter than enemies or the player.

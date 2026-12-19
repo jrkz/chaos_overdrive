@@ -11,6 +11,8 @@ signal level_up_ready
 @export var player_path: NodePath
 @export var blaster_path: NodePath
 @export var gems_path: NodePath
+@export var cannon_path: NodePath
+@export var slam_path: NodePath
 
 @export_group("XP curve")
 ## XP needed to go from level 1 to 2.
@@ -31,10 +33,12 @@ func _ready() -> void:
 	var player := get_node_or_null(player_path) as Player
 	var blaster := get_node_or_null(blaster_path) as AutoBlaster
 	var gems := get_node_or_null(gems_path) as XpGems
-	if player == null or blaster == null or gems == null:
-		push_error("Progression: player_path, blaster_path and gems_path must be set.")
+	var cannon := get_node_or_null(cannon_path) as ScrapCannon
+	var slam := get_node_or_null(slam_path) as ShovelSlam
+	if player == null or blaster == null or gems == null or cannon == null or slam == null:
+		push_error("Progression: player, blaster, gems, cannon and slam paths must be set.")
 		return
-	_upgrades = Upgrades.build(player, blaster, gems)
+	_upgrades = Upgrades.build(player, blaster, gems, cannon, slam)
 
 
 func xp_needed() -> int:

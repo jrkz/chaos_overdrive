@@ -14,6 +14,7 @@ signal enemy_killed(where: Vector2)
 
 @export var player_path: NodePath
 @export var heap_path: NodePath
+@export var flow_path: NodePath
 
 @export_group("Spawning")
 ## Enemies alive right at the start.
@@ -46,6 +47,9 @@ signal enemy_killed(where: Vector2)
 @export var separation_strength: float = 6.0
 ## How much climbing the pile slows enemies (higher than the player's, so climbing is your escape).
 @export var uphill_penalty: float = 1.3
+## Tallest single step an enemy can climb (meters). Natural piles are gentler than this;
+## scrap walls built by weapons are steeper, so enemies must go around them.
+@export var max_climb: float = 0.6
 ## Enemies can't get closer than this to the player's center.
 @export var player_radius: float = 0.8
 @export var arena_half_size: float = 29.5
@@ -92,11 +96,13 @@ var _spawn_budget: float = 0.0
 var _extra_target: int = 0
 var _player: Player
 var _heap: HeapField
+var _flow: FlowField
 
 
 func _ready() -> void:
 	_player = get_node_or_null(player_path) as Player
 	_heap = get_node_or_null(heap_path) as HeapField
+	_flow = get_node_or_null(flow_path) as FlowField
 	if _player == null:
 		push_error("EnemyManager: player_path is not set.")
 		set_physics_process(false)
@@ -278,6 +284,11 @@ func _simulate(delta: float) -> void:
 		var to_player := player_xz - p
 		var dist := to_player.length()
 		var dir := to_player / dist if dist > 0.001 else Vector2.ZERO
+		# Follow the route around walls, unless it already agrees with walking straight.
+		if _flow:
+			var route := _flow.direction(p)
+			if route != Vector2.ZERO and route.dot(dir) < 0.7:
+				dir = route
 
 		# Push away from neighbors in the 3x3 cells around this enemy.
 		var separation := Vector2.ZERO
@@ -296,7 +307,8 @@ func _simulate(delta: float) -> void:
 					j = _cell_next[j]
 
 		var slope := _heap.slope_factor(p, dir, uphill_penalty) if _heap else 1.0
-		p += (dir * _speed[i] * slope + separation * separation_strength) * delta
+		var step := (dir * _speed[i] * slope + separation * separation_strength) * delta
+		p = _climb_limited_move(p, step)
 
 		# Never overlap the player; they crowd around instead.
 		var from_player := p - player_xz
@@ -318,6 +330,36 @@ func _simulate(delta: float) -> void:
 
 	if touching:
 		_player.take_damage(contact_damage)
+
+
+## Moves by `step`, but refuses to climb a step taller than max_climb.
+## If the full move is blocked, slides along the wall on just one axis.
+func _climb_limited_move(from: Vector2, step: Vector2) -> Vector2:
+	if _heap == null:
+		return from + step
+	var limit := _heap.height_at(from) + max_climb
+	var to := from + step
+	if _heap.height_at(to) <= limit:
+		return to
+	var along_x := from + Vector2(step.x, 0.0)
+	if _heap.height_at(along_x) <= limit:
+		return along_x
+	var along_z := from + Vector2(0.0, step.y)
+	if _heap.height_at(along_z) <= limit:
+		return along_z
+	return from
+
+
+## Shockwave: damages every enemy within `radius` and throws it out to `throw_to` meters away.
+func blast(center: Vector2, radius: float, amount: float, throw_to: float) -> void:
+	var radius_sq := radius * radius
+	for i in count:
+		var away := _pos[i] - center
+		if away.length_squared() > radius_sq or _health[i] <= 0.0:
+			continue
+		var out_dir := away.normalized() if away.length_squared() > 0.0001 else Vector2.from_angle(randf() * TAU)
+		damage(i, amount, Vector2.ZERO)
+		_pos[i] = _clamp_to_arena(center + out_dir * throw_to)
 
 
 func _rebuild_grid() -> void:

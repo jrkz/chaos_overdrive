@@ -12,6 +12,9 @@
 [ext_resource type="Script" path="res://scripts/pickups/xp_gems.gd" id="10_gems"]
 [ext_resource type="Script" path="res://scripts/progression/progression.gd" id="11_progression"]
 [ext_resource type="Script" path="res://scripts/ui/level_up_screen.gd" id="12_level_up"]
+[ext_resource type="Script" path="res://scripts/heap/flow_field.gd" id="13_flow"]
+[ext_resource type="Script" path="res://scripts/weapons/scrap_cannon.gd" id="14_cannon"]
+[ext_resource type="Script" path="res://scripts/weapons/shovel_slam.gd" id="15_slam"]
 
 [sub_resource type="Environment" id="Env_main"]
 background_mode = 1
@@ -56,10 +59,27 @@ script = ExtResource("8_blaster")
 enemies_path = NodePath("../../EnemyManager")
 projectiles_path = NodePath("../../Projectiles")
 
+[node name="ScrapCannon" type="Node" parent="Player"]
+script = ExtResource("14_cannon")
+enemies_path = NodePath("../../EnemyManager")
+projectiles_path = NodePath("../../Projectiles")
+heap_path = NodePath("../../Heap")
+
+[node name="ShovelSlam" type="Node3D" parent="Player"]
+script = ExtResource("15_slam")
+enemies_path = NodePath("../../EnemyManager")
+heap_path = NodePath("../../Heap")
+
+[node name="FlowField" type="Node" parent="."]
+script = ExtResource("13_flow")
+heap_path = NodePath("../Heap")
+player_path = NodePath("../Player")
+
 [node name="EnemyManager" type="Node3D" parent="."]
 script = ExtResource("5_enemies")
 player_path = NodePath("../Player")
 heap_path = NodePath("../Heap")
+flow_path = NodePath("../FlowField")
 
 [node name="Projectiles" type="Node3D" parent="."]
 script = ExtResource("7_projectiles")
@@ -77,6 +97,8 @@ script = ExtResource("11_progression")
 player_path = NodePath("../Player")
 blaster_path = NodePath("../Player/Blaster")
 gems_path = NodePath("../XpGems")
+cannon_path = NodePath("../Player/ScrapCannon")
+slam_path = NodePath("../Player/ShovelSlam")
 
 [node name="Camera" type="Camera3D" parent="."]
 fov = 50.0
