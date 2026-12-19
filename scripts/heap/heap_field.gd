@@ -100,6 +100,14 @@ func slope_factor(point: Vector2, direction: Vector2, uphill_penalty: float) -> 
 	return clampf(1.0 - rise * uphill_penalty, 0.35, 1.3)
 
 
+## Which way is "downhill" at a point, scaled by how steep it is (zero on flat ground).
+func downhill(point: Vector2) -> Vector2:
+	var d := cell_size
+	var dx := height_at(point - Vector2(d, 0)) - height_at(point + Vector2(d, 0))
+	var dz := height_at(point - Vector2(0, d)) - height_at(point + Vector2(0, d))
+	return Vector2(dx, dz) / (2.0 * d)
+
+
 ## Drops `amount` meters of scrap at a world x/z point; it slides downhill if too steep.
 func deposit(point: Vector2, amount: float) -> void:
 	var cell := Vector2i(

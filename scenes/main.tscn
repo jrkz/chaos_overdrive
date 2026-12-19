@@ -9,6 +9,9 @@
 [ext_resource type="Script" path="res://scripts/combat/projectile_system.gd" id="7_projectiles"]
 [ext_resource type="Script" path="res://scripts/weapons/auto_blaster.gd" id="8_blaster"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="9_hud"]
+[ext_resource type="Script" path="res://scripts/pickups/xp_gems.gd" id="10_gems"]
+[ext_resource type="Script" path="res://scripts/progression/progression.gd" id="11_progression"]
+[ext_resource type="Script" path="res://scripts/ui/level_up_screen.gd" id="12_level_up"]
 
 [sub_resource type="Environment" id="Env_main"]
 background_mode = 1
@@ -62,6 +65,19 @@ heap_path = NodePath("../Heap")
 script = ExtResource("7_projectiles")
 enemies_path = NodePath("../EnemyManager")
 
+[node name="XpGems" type="Node3D" parent="."]
+script = ExtResource("10_gems")
+enemies_path = NodePath("../EnemyManager")
+player_path = NodePath("../Player")
+heap_path = NodePath("../Heap")
+progression_path = NodePath("../Progression")
+
+[node name="Progression" type="Node" parent="."]
+script = ExtResource("11_progression")
+player_path = NodePath("../Player")
+blaster_path = NodePath("../Player/Blaster")
+gems_path = NodePath("../XpGems")
+
 [node name="Camera" type="Camera3D" parent="."]
 fov = 50.0
 script = ExtResource("3_camera")
@@ -71,12 +87,13 @@ target_path = NodePath("../Player")
 script = ExtResource("9_hud")
 player_path = NodePath("../Player")
 enemies_path = NodePath("../EnemyManager")
+progression_path = NodePath("../Progression")
 
 [node name="DebugOverlay" type="Label" parent="HUD"]
 offset_left = 14.0
-offset_top = 10.0
+offset_top = 20.0
 offset_right = 520.0
-offset_bottom = 130.0
+offset_bottom = 140.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 20
@@ -84,3 +101,8 @@ text = "FPS"
 script = ExtResource("4_debug")
 enemy_manager_path = NodePath("../../EnemyManager")
 heap_path = NodePath("../../Heap")
+
+[node name="LevelUpScreen" type="CanvasLayer" parent="."]
+script = ExtResource("12_level_up")
+progression_path = NodePath("../Progression")
+player_path = NodePath("../Player")

@@ -18,6 +18,11 @@ extends Node
 @export var spread_degrees: float = 3.0
 ## Height above the player's feet where bolts come out.
 @export var muzzle_height: float = 0.6
+## Bolts per shot; extra bolts fan out evenly around the aim direction.
+@export var bolts_per_shot: int = 1
+@export var fan_degrees: float = 9.0
+## How many enemies each bolt passes through before it stops (0 = stops at first hit).
+@export var pierce: int = 0
 
 var _cooldown: float = 0.0
 var _enemies: EnemyManager
@@ -55,4 +60,6 @@ func _physics_process(delta: float) -> void:
 	var aim := (_enemies.position_of(target) - from).normalized()
 	aim = aim.rotated(deg_to_rad(randf_range(-spread_degrees, spread_degrees)))
 	var origin := _shooter.global_position + Vector3(0.0, muzzle_height, 0.0)
-	_projectiles.fire(origin, aim, bolt_speed, damage)
+	for n in bolts_per_shot:
+		var fan_offset := (n - (bolts_per_shot - 1) * 0.5) * fan_degrees
+		_projectiles.fire(origin, aim.rotated(deg_to_rad(fan_offset)), bolt_speed, damage, pierce)

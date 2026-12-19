@@ -5,9 +5,13 @@ extends CanvasLayer
 
 @export var player_path: NodePath
 @export var enemies_path: NodePath
+@export var progression_path: NodePath
 
 var _player: Player
 var _enemies: EnemyManager
+var _progression: Progression
+var _xp_bar: ProgressBar
+var _level_label: Label
 var _elapsed: float = 0.0
 var _game_over: bool = false
 
@@ -21,9 +25,15 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_player = get_node_or_null(player_path) as Player
 	_enemies = get_node_or_null(enemies_path) as EnemyManager
+	_progression = get_node_or_null(progression_path) as Progression
 	_build_health_bar()
+	_build_xp_bar()
 	_build_timer()
 	_build_game_over_screen()
+
+	if _progression:
+		_progression.xp_changed.connect(_on_xp_changed)
+		_on_xp_changed(_progression.xp, _progression.xp_needed(), _progression.level)
 
 	if _player:
 		_player.health_changed.connect(_on_health_changed)
@@ -50,6 +60,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_health_changed(current: float, maximum: float) -> void:
 	_health_bar.max_value = maximum
 	_health_bar.value = current
+
+
+func _on_xp_changed(xp: int, needed: int, level: int) -> void:
+	_xp_bar.max_value = needed
+	_xp_bar.value = xp
+	_level_label.text = "LV %d" % level
 
 
 func _on_player_died() -> void:
@@ -90,12 +106,38 @@ func _build_health_bar() -> void:
 	add_child(_health_bar)
 
 
+func _build_xp_bar() -> void:
+	_xp_bar = ProgressBar.new()
+	_xp_bar.show_percentage = false
+	_xp_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_xp_bar.offset_bottom = 14
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.05, 0.04, 0.1, 0.85)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.3, 0.85, 1.0)
+	_xp_bar.add_theme_stylebox_override("background", background)
+	_xp_bar.add_theme_stylebox_override("fill", fill)
+	add_child(_xp_bar)
+
+	_level_label = Label.new()
+	_level_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_level_label.offset_left = -160
+	_level_label.offset_right = -18
+	_level_label.offset_top = 18
+	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_level_label.add_theme_font_size_override("font_size", 30)
+	_level_label.add_theme_color_override("font_color", Color(0.45, 0.9, 1.0))
+	_level_label.add_theme_constant_override("outline_size", 10)
+	_level_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	add_child(_level_label)
+
+
 func _build_timer() -> void:
 	_timer_label = Label.new()
 	_timer_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_timer_label.offset_left = -100
 	_timer_label.offset_right = 100
-	_timer_label.offset_top = 12
+	_timer_label.offset_top = 20
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_timer_label.add_theme_font_size_override("font_size", 34)
 	_timer_label.add_theme_constant_override("outline_size", 10)

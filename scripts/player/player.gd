@@ -84,6 +84,13 @@ func take_damage(amount: float) -> void:
 		died.emit()
 
 
+## Raises max health and heals by the same amount (used by upgrades).
+func add_max_health(amount: float) -> void:
+	max_health += amount
+	health = minf(health + amount, max_health)
+	health_changed.emit(health, max_health)
+
+
 func _move(delta: float) -> void:
 	var input := Input.get_vector(GameInput.MOVE_LEFT, GameInput.MOVE_RIGHT, GameInput.MOVE_UP, GameInput.MOVE_DOWN)
 	var wish := Vector3(input.x, 0.0, input.y) * max_speed

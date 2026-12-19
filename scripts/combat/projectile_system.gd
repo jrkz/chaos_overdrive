@@ -21,6 +21,8 @@ var _dir := PackedVector2Array()
 var _speed := PackedFloat32Array()
 var _damage := PackedFloat32Array()
 var _life := PackedFloat32Array()
+var _pierce := PackedInt32Array()          # enemies it can still pass through
+var _hit_cooldown := PackedFloat32Array()  # after piercing, ignore hits briefly so it can't hit the same enemy twice
 var _fresh := PackedByteArray()
 
 var _buffer := PackedFloat32Array()
@@ -42,6 +44,8 @@ func _ready() -> void:
 	_speed.resize(max_projectiles)
 	_damage.resize(max_projectiles)
 	_life.resize(max_projectiles)
+	_pierce.resize(max_projectiles)
+	_hit_cooldown.resize(max_projectiles)
 	_fresh.resize(max_projectiles)
 	_buffer.resize(max_projectiles * FLOATS_PER_INSTANCE)
 	_prev_buffer.resize(max_projectiles * FLOATS_PER_INSTANCE)
@@ -68,7 +72,7 @@ func _ready() -> void:
 
 
 ## Launches a projectile from `origin` along the x/z direction `direction`.
-func fire(origin: Vector3, direction: Vector2, speed: float, damage: float) -> void:
+func fire(origin: Vector3, direction: Vector2, speed: float, damage: float, pierce: int = 0) -> void:
 	if count >= max_projectiles:
 		return
 	var i := count
@@ -78,6 +82,8 @@ func fire(origin: Vector3, direction: Vector2, speed: float, damage: float) -> v
 	_speed[i] = speed
 	_damage[i] = damage
 	_life[i] = lifetime
+	_pierce[i] = pierce
+	_hit_cooldown[i] = 0.0
 	_fresh[i] = 1
 	count += 1
 
@@ -88,12 +94,16 @@ func _physics_process(delta: float) -> void:
 		var p := _pos[i] + _dir[i] * _speed[i] * delta
 		_pos[i] = p
 		_life[i] -= delta
+		_hit_cooldown[i] -= delta
 
-		var hit := _enemies.find_hit(p, hit_radius)
+		var hit := _enemies.find_hit(p, hit_radius) if _hit_cooldown[i] <= 0.0 else -1
 		if hit != -1:
 			_enemies.damage(hit, _damage[i], _dir[i] * knockback)
-			_remove(i)
-			continue
+			if _pierce[i] <= 0:
+				_remove(i)
+				continue
+			_pierce[i] -= 1
+			_hit_cooldown[i] = 0.07
 		if _life[i] <= 0.0:
 			_remove(i)
 			continue
@@ -111,6 +121,8 @@ func _remove(i: int) -> void:
 		_speed[i] = _speed[last]
 		_damage[i] = _damage[last]
 		_life[i] = _life[last]
+		_pierce[i] = _pierce[last]
+		_hit_cooldown[i] = _hit_cooldown[last]
 		_fresh[i] = _fresh[last]
 		var dst := i * FLOATS_PER_INSTANCE
 		var src := last * FLOATS_PER_INSTANCE
