@@ -14,6 +14,8 @@ extends Node3D
 
 ## Fired once per death, with where it died and its kind (the pile and XP listen to this).
 signal enemy_killed(where: Vector2, kind: int)
+## Same moment, with what the effects need: 3D spot, body color and size (debris listens).
+signal enemy_died_fx(where: Vector3, color: Color, size: float)
 
 enum Kind { NORMAL, ELITE, BOSS }
 
@@ -260,7 +262,11 @@ func damage(index: int, amount: float, push: Vector2) -> void:
 	_pos[index] = _clamp_to_arena(_pos[index] + push / (_scale[index] * _scale[index]))
 	if _health[index] <= 0.0:
 		kills += 1
+		var size := _scale[index]
 		enemy_killed.emit(_pos[index], _kind[index])
+		enemy_died_fx.emit(Vector3(_pos[index].x, _ground[index] + 0.4 * size, _pos[index].y), _tint[index], size)
+		# Bigger enemies pop with a deeper, louder sound.
+		Sfx.play(&"pop", 1.0 / sqrt(size), 4.0 * (size - 1.0) - 3.0)
 
 
 ## Shockwave: damages every enemy within `radius` and throws it out to `throw_to` meters away.

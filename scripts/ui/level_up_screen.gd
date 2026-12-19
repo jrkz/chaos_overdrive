@@ -47,6 +47,7 @@ func _open() -> void:
 
 	_title.text = "LEVEL %d!" % _progression.level
 	_root.visible = true
+	Sfx.play(&"level_up", 1.0, 0.0, 0.0)
 	_opened_at_ms = Time.get_ticks_msec()
 	get_tree().paused = true
 
@@ -57,6 +58,7 @@ func _pick(index: int) -> void:
 	if Time.get_ticks_msec() - _opened_at_ms < INPUT_DELAY_MS:
 		return
 	_progression.choose(_choices[index])
+	Sfx.play(&"click")
 	_root.visible = false
 	if _progression.pending_picks > 0:
 		_open()

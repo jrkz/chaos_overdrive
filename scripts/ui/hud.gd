@@ -31,6 +31,9 @@ var _announce_left: float = 0.0
 var _end_screen: Control
 var _end_title: Label
 var _end_stats: Label
+## Red full-screen flash when the player gets hurt.
+var _hurt_flash: ColorRect
+var _last_health: float = -1.0
 
 
 func _ready() -> void:
@@ -41,6 +44,11 @@ func _ready() -> void:
 	_director = get_node_or_null(director_path) as RunDirector
 	_boss = get_node_or_null(boss_path) as BossBrain
 
+	_hurt_flash = ColorRect.new()
+	_hurt_flash.color = Color(1.0, 0.1, 0.15, 0.0)
+	_hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hurt_flash)
 	_build_health_bar()
 	_build_xp_bar()
 	_build_timer()
@@ -61,6 +69,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_hurt_flash.color.a = maxf(_hurt_flash.color.a - delta * 1.2, 0.0)
 	if _run_over:
 		return
 	var elapsed := _director.elapsed if _director else 0.0
@@ -94,6 +103,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_health_changed(current: float, maximum: float) -> void:
 	_health_bar.max_value = maximum
 	_health_bar.value = current
+	if _last_health >= 0.0 and current < _last_health:
+		_hurt_flash.color.a = 0.28
+	_last_health = current
 
 
 func _on_xp_changed(xp: int, needed: int, level: int) -> void:
@@ -111,10 +123,12 @@ func _on_announcement(text: String) -> void:
 
 func _on_player_died() -> void:
 	_show_end_screen("YOU GOT SCRAPPED", Color(1.0, 0.35, 0.45))
+	Sfx.play(&"defeat", 1.0, 0.0, 0.0)
 
 
 func _on_run_won() -> void:
 	_show_end_screen("SCRAP KING DEFEATED!", Color(1.0, 0.85, 0.3))
+	Sfx.play(&"victory", 1.0, 0.0, 0.0)
 
 
 func _show_end_screen(title: String, color: Color) -> void:

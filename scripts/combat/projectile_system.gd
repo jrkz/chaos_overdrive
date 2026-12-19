@@ -112,6 +112,7 @@ func _physics_process(delta: float) -> void:
 		var hit := _enemies.find_hit(p, hit_radius * _size[i]) if _hit_cooldown[i] <= 0.0 else -1
 		if hit != -1:
 			_enemies.damage(hit, _damage[i], _dir[i] * knockback * _size[i])
+			Sfx.play(&"hit", 1.0 / sqrt(_size[i]), -8.0)
 			if _pierce[i] <= 0:
 				_remove(i)
 				continue

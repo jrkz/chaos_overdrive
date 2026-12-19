@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://scripts/weapons/shovel_slam.gd" id="15_slam"]
 [ext_resource type="Script" path="res://scripts/core/run_director.gd" id="16_director"]
 [ext_resource type="Script" path="res://scripts/enemies/boss_brain.gd" id="17_boss"]
+[ext_resource type="Script" path="res://scripts/fx/debris.gd" id="18_debris"]
 
 [sub_resource type="Environment" id="Env_main"]
 background_mode = 1
@@ -91,6 +92,11 @@ enemies_path = NodePath("../EnemyManager")
 script = ExtResource("17_boss")
 enemies_path = NodePath("../EnemyManager")
 player_path = NodePath("../Player")
+heap_path = NodePath("../Heap")
+
+[node name="Debris" type="Node3D" parent="."]
+script = ExtResource("18_debris")
+enemies_path = NodePath("../EnemyManager")
 heap_path = NodePath("../Heap")
 
 [node name="Projectiles" type="Node3D" parent="."]

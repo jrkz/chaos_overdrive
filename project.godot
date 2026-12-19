@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 [autoload]
 
 GameInput="*res://scripts/core/game_input.gd"
+Sfx="*res://scripts/core/sfx.gd"
 
 [display]
 

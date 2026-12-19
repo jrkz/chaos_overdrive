@@ -69,3 +69,4 @@ func _physics_process(delta: float) -> void:
 	var origin := _shooter.global_position + Vector3(0.0, 0.8, 0.0)
 	var damage := damage_by_level[level - 1] * (scooped / scrap_per_shot)
 	_projectiles.fire(origin, aim, chunk_speed, damage, chunk_pierce, chunk_size, CHUNK_COLOR, chunk_life)
+	Sfx.play(&"cannon")

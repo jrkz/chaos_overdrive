@@ -63,3 +63,4 @@ func _physics_process(delta: float) -> void:
 	for n in bolts_per_shot:
 		var fan_offset := (n - (bolts_per_shot - 1) * 0.5) * fan_degrees
 		_projectiles.fire(origin, aim.rotated(deg_to_rad(fan_offset)), bolt_speed, damage, pierce)
+	Sfx.play(&"shoot", 1.0, -4.0)

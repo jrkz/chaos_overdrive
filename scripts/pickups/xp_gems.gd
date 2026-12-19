@@ -32,6 +32,9 @@ var _buffer := PackedFloat32Array()
 var _prev_buffer := PackedFloat32Array()
 var _multimesh: MultiMesh
 var _time: float = 0.0
+## Picking gems up quickly in a row raises the pickup sound's pitch (a little "combo" reward).
+var _combo_pitch: float = 1.0
+var _combo_timer: float = 0.0
 
 var _player: Player
 var _heap: HeapField
@@ -100,8 +103,17 @@ func _on_enemy_killed(where: Vector2, kind: int) -> void:
 	count += 1
 
 
+func _play_pickup_sound() -> void:
+	Sfx.play(&"gem", _combo_pitch, -5.0, 0.0)
+	_combo_pitch = minf(_combo_pitch + 0.04, 2.0)
+	_combo_timer = 0.6
+
+
 func _physics_process(delta: float) -> void:
 	_time += delta
+	_combo_timer -= delta
+	if _combo_timer <= 0.0:
+		_combo_pitch = 1.0
 	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
 	var radius_sq := pickup_radius * pickup_radius
 	var collect_sq := collect_radius * collect_radius
@@ -115,6 +127,7 @@ func _physics_process(delta: float) -> void:
 
 		if d_sq < collect_sq:
 			_progression.add_xp(_value[i])
+			_play_pickup_sound()
 			_remove(i)
 			continue
 

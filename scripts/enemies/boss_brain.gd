@@ -92,6 +92,7 @@ func _begin_stomp(center: Vector2) -> void:
 	_ring.global_position = Vector3(center.x, ground + 0.15, center.y)
 	_ring.scale = Vector3(stomp_radius, 1.0, stomp_radius)
 	_ring.visible = true
+	Sfx.play(&"stomp_warn", 1.0, 0.0, 0.0)
 
 
 func _stomp_impact(player_xz: Vector2) -> void:
@@ -103,6 +104,7 @@ func _stomp_impact(player_xz: Vector2) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera and camera.has_method("shake"):
 		camera.shake(0.7)
+	Sfx.play(&"stomp", 1.0, 2.0)
 
 
 func _build_ring() -> void:

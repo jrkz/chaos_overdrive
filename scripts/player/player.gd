@@ -77,6 +77,7 @@ func take_damage(amount: float) -> void:
 	health = maxf(health - amount, 0.0)
 	_invulnerable_left = invulnerable_seconds
 	health_changed.emit(health, max_health)
+	Sfx.play(&"hurt")
 	if _camera and _camera.has_method("shake"):
 		_camera.shake(0.35)
 	if health <= 0.0:

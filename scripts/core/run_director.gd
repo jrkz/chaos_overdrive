@@ -63,16 +63,19 @@ func _physics_process(delta: float) -> void:
 		for n in wave_size:
 			_enemies.spawn_special(EnemyManager.Kind.ELITE)
 		announcement.emit("ELITE WAVE" if wave_size == 1 else "ELITE WAVE  x%d" % wave_size)
+		Sfx.play(&"alert", 1.0, 0.0, 0.0)
 		_next_elite_time += elite_interval
 
 	if not _boss_warning_given and elapsed >= boss_time - 60.0:
 		_boss_warning_given = true
 		announcement.emit("The ground is shaking... 1 minute")
+		Sfx.play(&"alert", 0.7, 0.0, 0.0)
 
 	if not boss_spawned and elapsed >= boss_time:
 		boss_spawned = true
 		_enemies.spawn_special(EnemyManager.Kind.BOSS)
 		announcement.emit("THE SCRAP KING AWAKENS")
+		Sfx.play(&"boss_roar", 1.0, 3.0, 0.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

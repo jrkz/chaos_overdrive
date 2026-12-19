@@ -67,6 +67,7 @@ func _slam() -> void:
 	if camera and camera.has_method("shake"):
 		camera.shake(0.3)
 	_play_ring_effect(blast_radius)
+	Sfx.play(&"slam")
 
 
 # --- Visual: a flash ring that expands to the blast radius and fades ---------
