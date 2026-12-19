@@ -5,7 +5,11 @@ extends Node3D
 ## Each projectile can have its own size and color (blaster bolts vs. scrap chunks).
 
 @export var enemies_path: NodePath
+## Optional: lets projectiles fly over hills instead of through them.
+@export var heap_path: NodePath
 @export var max_projectiles: int = 600
+## How high above the ground projectiles like to fly (meters).
+@export var fly_height: float = 0.6
 ## Default lifetime (seconds) when a weapon doesn't give one.
 @export var lifetime: float = 1.0
 ## Collision radius of a size-1 projectile (meters); bigger projectiles hit wider.
@@ -34,10 +38,12 @@ var _buffer := PackedFloat32Array()
 var _prev_buffer := PackedFloat32Array()
 var _multimesh: MultiMesh
 var _enemies: EnemyManager
+var _heap: HeapField
 
 
 func _ready() -> void:
 	_enemies = get_node_or_null(enemies_path) as EnemyManager
+	_heap = get_node_or_null(heap_path) as HeapField
 	if _enemies == null:
 		push_error("ProjectileSystem: enemies_path is not set.")
 		set_physics_process(false)
@@ -106,6 +112,11 @@ func _physics_process(delta: float) -> void:
 	while i < count:
 		var p := _pos[i] + _dir[i] * _speed[i] * delta
 		_pos[i] = p
+		if _heap:
+			# Glide smoothly toward fly_height above the ground, but never dip into a hill.
+			var ground := _heap.height_at(p)
+			var follow := lerpf(_height[i], ground + fly_height, minf(8.0 * delta, 1.0))
+			_height[i] = maxf(follow, ground + 0.3)
 		_life[i] -= delta
 		_hit_cooldown[i] -= delta
 

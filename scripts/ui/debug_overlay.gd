@@ -28,7 +28,7 @@ func _process(delta: float) -> void:
 		lines += "\nEnemies %d  (sim %.1f ms)" % [_enemies.count, _enemies.last_tick_ms]
 		lines += "\nKills %d" % _enemies.kills
 	if _heap:
-		lines += "   Pile %.1f m" % _heap.highest
+		lines += "   Pile %.1f m   Map #%d" % [_heap.highest, _heap.seed_used]
 	lines += "\nF4: +100 enemies   F6: skip to boss"
 	text = lines
 

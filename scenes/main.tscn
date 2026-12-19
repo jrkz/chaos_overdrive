@@ -46,12 +46,14 @@ light_energy = 1.2
 shadow_enabled = true
 
 [node name="Floor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
 mesh = SubResource("PlaneMesh_floor")
 surface_material_override/0 = SubResource("Mat_floor")
 
 [node name="Heap" type="Node3D" parent="."]
 script = ExtResource("6_heap")
 enemies_path = NodePath("../EnemyManager")
+terrain_material = SubResource("Mat_floor")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 heap_path = NodePath("../Heap")
@@ -102,6 +104,7 @@ heap_path = NodePath("../Heap")
 [node name="Projectiles" type="Node3D" parent="."]
 script = ExtResource("7_projectiles")
 enemies_path = NodePath("../EnemyManager")
+heap_path = NodePath("../Heap")
 
 [node name="XpGems" type="Node3D" parent="."]
 script = ExtResource("10_gems")
