@@ -1,0 +1,86 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/arena_floor.gdshader" id="1_floor_shader"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/ui/debug_overlay.gd" id="4_debug"]
+[ext_resource type="Script" path="res://scripts/enemies/enemy_manager.gd" id="5_enemies"]
+[ext_resource type="Script" path="res://scripts/heap/heap_field.gd" id="6_heap"]
+[ext_resource type="Script" path="res://scripts/combat/projectile_system.gd" id="7_projectiles"]
+[ext_resource type="Script" path="res://scripts/weapons/auto_blaster.gd" id="8_blaster"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="9_hud"]
+
+[sub_resource type="Environment" id="Env_main"]
+background_mode = 1
+background_color = Color(0.09, 0.08, 0.16, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.6, 0.85, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+glow_enabled = true
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(64, 64)
+
+[sub_resource type="ShaderMaterial" id="Mat_floor"]
+shader = ExtResource("1_floor_shader")
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.8192, 0, 0.5736, 0.4699, 0.5736, 0.6711, -0.329, 0.8192, -0.4699, 0, 10, 0)
+light_color = Color(1, 0.95, 0.85, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_floor")
+surface_material_override/0 = SubResource("Mat_floor")
+
+[node name="Heap" type="Node3D" parent="."]
+script = ExtResource("6_heap")
+enemies_path = NodePath("../EnemyManager")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+heap_path = NodePath("../Heap")
+camera_path = NodePath("../Camera")
+
+[node name="Blaster" type="Node" parent="Player"]
+script = ExtResource("8_blaster")
+enemies_path = NodePath("../../EnemyManager")
+projectiles_path = NodePath("../../Projectiles")
+
+[node name="EnemyManager" type="Node3D" parent="."]
+script = ExtResource("5_enemies")
+player_path = NodePath("../Player")
+heap_path = NodePath("../Heap")
+
+[node name="Projectiles" type="Node3D" parent="."]
+script = ExtResource("7_projectiles")
+enemies_path = NodePath("../EnemyManager")
+
+[node name="Camera" type="Camera3D" parent="."]
+fov = 50.0
+script = ExtResource("3_camera")
+target_path = NodePath("../Player")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("9_hud")
+player_path = NodePath("../Player")
+enemies_path = NodePath("../EnemyManager")
+
+[node name="DebugOverlay" type="Label" parent="HUD"]
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 520.0
+offset_bottom = 130.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+text = "FPS"
+script = ExtResource("4_debug")
+enemy_manager_path = NodePath("../../EnemyManager")
+heap_path = NodePath("../../Heap")

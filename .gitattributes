@@ -1,0 +1,7 @@
+# Normalize line endings so Windows and other machines see the same files
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.wav binary
+*.ogg binary
+*.glb binary

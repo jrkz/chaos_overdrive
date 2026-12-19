@@ -1,0 +1,10 @@
+# Godot's local cache (rebuilt automatically on open)
+.godot/
+
+# Exported game builds
+/builds/
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
